@@ -1,0 +1,328 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Personal Almanac Elite</title>
+    <link rel="icon" href="data:,">
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;600&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --bg: linear-gradient(135deg, #f6d365 0%, #fda085 100%);
+            --accent: #6c5ce7;
+            --success: #00b894;
+            --glass: rgba(255, 255, 255, 0.92);
+            --text: #2d3436;
+            --cat-work: #0984e3;
+            --cat-health: #00b894;
+            --cat-social: #fd79a8;
+            --cat-none: #b2bec3;
+        }
+
+        body {
+            font-family: 'Poppins', sans-serif;
+            background: var(--bg);
+            background-attachment: fixed;
+            margin: 0;
+            padding: 10px;
+            color: var(--text);
+            transition: background 2s ease;
+        }
+
+        /* Print styling for PDF generation */
+        @media print {
+            body { background: white !important; color: black !important; padding: 0; }
+            .nav-btn, .btn-main, .btn-tool, header, .calendar-nav, .history-panel, .month-section { display: none !important; }
+            .dashboard { box-shadow: none; border: 1px solid #ccc; width: 100%; padding: 10px; border-radius: 10px; }
+            .task-item button { display: none !important; }
+            .print-only { display: block !important; }
+        }
+
+        .print-only { display: none; text-align: center; margin-bottom: 20px; border-bottom: 2px solid var(--accent); }
+
+        .container { max-width: 900px; margin: 0 auto; }
+        header { text-align: center; margin-bottom: 10px; color: white; text-shadow: 0 2px 10px rgba(0,0,0,0.1); }
+
+        @media (min-width: 768px) {
+            body { padding: 20px; }
+            .dashboard { padding: 25px; }
+        }
+
+        .dashboard, .history-panel, .month-section {
+            background: var(--glass);
+            border-radius: 25px;
+            padding: 20px;
+            margin-bottom: 25px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.1);
+            backdrop-filter: blur(10px);
+        }
+
+        .history-list { display: flex; gap: 10px; overflow-x: auto; padding: 10px 0; }
+        .history-chip { 
+            background: white; padding: 8px 15px; border-radius: 20px; 
+            white-space: nowrap; cursor: pointer; border: 1px solid #ddd; font-size: 0.8rem;
+        }
+
+        .progress-section { display: flex; align-items: center; justify-content: space-around; gap: 20px; }
+        #pie-chart { width: 120px; height: 120px; border-radius: 50%; box-shadow: 0 5px 15px rgba(0,0,0,0.1); }
+        .legend { flex: 1; font-size: 0.85rem; }
+
+        .hour-tracker { height: 30px; background: #eee; border-radius: 10px; display: flex; overflow: hidden; position: relative; margin-top: 10px;}
+        .hour-block { height: 100%; position: absolute; opacity: 0.7; }
+        .tracker-labels { display: flex; justify-content: space-between; font-size: 0.6rem; margin-top: 5px; color: #666; }
+
+        .calendar-nav { display: flex; justify-content: space-between; align-items: center; margin-bottom: 15px; }
+        .nav-btn { width: auto; background: var(--accent); color: white; border: none; padding: 5px 15px; border-radius: 10px; cursor: pointer; }
+
+        .calendar-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 5px; }
+        .day-card {
+            background: white; border-radius: 8px; aspect-ratio: 1/1;
+            display: flex; align-items: center; justify-content: center;
+            cursor: pointer; border: 1px solid #f0f0f0;
+        }
+        .day-card.today { background: var(--accent); color: white; font-weight: bold; }
+        .day-card.has-data { border: 2px solid var(--success); }
+
+        .task-item {
+            background: #fff; padding: 12px; border-radius: 12px; margin-bottom: 8px;
+            display: flex; justify-content: space-between; align-items: center;
+            border-left: 6px solid #ccc; font-size: 0.9rem;
+        }
+        .task-item.completed { opacity: 0.6; background: #f1f2f6; text-decoration: line-through; }
+
+        .modal {
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0,0,0,0.7); display: none; justify-content: center; align-items: center;
+            z-index: 1000; backdrop-filter: blur(5px);
+        }
+        .modal.active { display: flex; }
+        .modal-content { background: white; padding: 25px; border-radius: 25px; width: 90%; max-width: 400px; }
+        
+        input, select, button { width: 100%; padding: 10px; margin: 5px 0; border-radius: 10px; border: 1px solid #ddd; font-family: inherit;}
+        .btn-main { background: var(--accent); color: white; border: none; font-weight: bold; cursor: pointer; }
+        
+        .data-tools { display: flex; gap: 10px; margin-top: 15px; border-top: 1px solid #eee; padding-top: 10px; }
+        .btn-tool { font-size: 0.75rem; padding: 5px 10px; background: #f1f2f6; border: 1px solid #ddd; border-radius: 5px; cursor: pointer; width: auto; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <div class="print-only">
+        <h2>Personal Almanac Schedule Report</h2>
+        <p id="print-date"></p>
+    </div>
+
+    <header>
+        <h1>✨ Personal Almanac Elite</h1>
+        <p id="current-time-display"></p>
+    </header>
+
+    <div style="text-align: center; margin-bottom: 20px;">
+        <button class="btn-main" style="width: auto; padding: 12px 25px; border-radius: 20px;" onclick="enableNotifications()">🔔 Enable Sound & Alerts First</button>
+    </div>
+
+    <div class="dashboard" id="main-dashboard">
+        <div>
+            <small>Activity Timeline</small>
+            <div class="hour-tracker" id="timeline-bar"></div>
+            <div class="tracker-labels"><span>12am</span><span>12pm</span><span>12am</span></div>
+        </div>
+        <div class="progress-section">
+            <div id="pie-chart"></div>
+            <div class="legend" id="task-legend"></div>
+        </div>
+    </div>
+
+    <div class="history-panel">
+        <small>📅 Activity History (Last 30 Days)</small>
+        <div class="history-list" id="history-chips"></div>
+        
+        <div class="data-tools">
+            <button class="btn-tool" onclick="exportAsPDF()">📄 Export Today as PDF</button>
+            <button class="btn-tool" onclick="exportData()">📤 Export Data (JSON)</button>
+        </div>
+    </div>
+
+    <div class="month-section">
+        <div class="calendar-nav">
+            <button class="nav-btn" onclick="changeMonth(-1)">Prev</button>
+            <h3 id="month-label" style="margin:0">Month Year</h3>
+            <button class="nav-btn" onclick="changeMonth(1)">Next</button>
+        </div>
+        <div class="calendar-grid" id="calendar"></div>
+    </div>
+</div>
+
+<div id="taskModal" class="modal">
+    <div class="modal-content">
+        <h2 id="dateDisplay" style="color: var(--accent); margin-top: 0; font-size: 1.2rem;">Date</h2>
+        <input type="text" id="taskName" placeholder="Activity Name">
+        <div style="display: flex; gap: 5px;">
+            <input type="time" id="startTime">
+            <input type="time" id="endTime">
+        </div>
+        <select id="taskCategory">
+            <option value="none">Normal</option>
+            <option value="work">💼 Work</option>
+            <option value="health">💪 Health</option>
+            <option value="social">🎨 Social</option>
+        </select>
+        <select id="soundPicker">
+            <option value="https://actions.google.com/sounds/v1/alarms/beep_short.ogg">Short Beep</option>
+            <option value="https://actions.google.com/sounds/v1/alarms/bugle_tune.ogg">Bugle Call</option>
+        </select>
+        <button class="btn-main" onclick="saveTask()">Save Activity</button>
+        <div id="taskList" style="max-height: 150px; overflow-y: auto; margin-top: 10px;"></div>
+        <button style="background: #eee; border: none;" onclick="closeModal()">Close</button>
+    </div>
+</div>
+
+<audio id="realTimeAudio" preload="auto"></audio>
+
+<script>
+    let db = JSON.parse(localStorage.getItem('almanac_tasks')) || {};
+    let activeDate = '';
+    let currentViewDate = new Date();
+
+    function init() {
+        updateTheme(); renderCalendar(); updateVisuals(); renderHistory();
+        setInterval(() => { updateTheme(); monitorTasks(); updateVisuals(); }, 1000);
+    }
+
+    function exportAsPDF() {
+        document.getElementById('print-date').innerText = "Report Generated on: " + new Date().toLocaleDateString();
+        window.print();
+    }
+
+    function exportData() {
+        const dataStr = JSON.stringify(db);
+        const dataUri = 'data:application/json;charset=utf-8,'+ encodeURIComponent(dataStr);
+        const linkElement = document.createElement('a');
+        linkElement.setAttribute('href', dataUri);
+        linkElement.setAttribute('download', 'schedule_backup.json');
+        linkElement.click();
+    }
+
+    function updateTheme() {
+        const hour = new Date().getHours();
+        document.body.style.background = (hour >= 5 && hour < 18) ? 
+            "linear-gradient(135deg, #f6d365 0%, #fda085 100%)" : "linear-gradient(135deg, #2c3e50 0%, #000000 100%)";
+        document.getElementById('current-time-display').innerText = new Date().toLocaleTimeString();
+    }
+
+    function changeMonth(dir) { currentViewDate.setMonth(currentViewDate.getMonth() + dir); renderCalendar(); }
+
+    function renderCalendar() {
+        const cal = document.getElementById('calendar');
+        cal.innerHTML = '';
+        const year = currentViewDate.getFullYear();
+        const month = currentViewDate.getMonth();
+        document.getElementById('month-label').innerText = new Date(year, month).toLocaleString('default', { month: 'long', year: 'numeric' });
+        const firstDay = new Date(year, month, 1).getDay();
+        const daysInMonth = new Date(year, month + 1, 0).getDate();
+        for(let i=0; i<firstDay; i++) cal.innerHTML += `<div></div>`;
+        for(let d=1; d<=daysInMonth; d++) {
+            const dateKey = `${year}-${(month+1).toString().padStart(2,'0')}-${d.toString().padStart(2,'0')}`;
+            const isToday = new Date().toLocaleDateString('en-CA') === dateKey;
+            const hasData = db[dateKey] && db[dateKey].length > 0;
+            cal.innerHTML += `<div class="day-card ${isToday ? 'today' : ''} ${hasData ? 'has-data' : ''}" onclick="openModal('${dateKey}')">${d}</div>`;
+        }
+    }
+
+    function renderHistory() {
+        const container = document.getElementById('history-chips');
+        container.innerHTML = '';
+        Object.keys(db).sort().reverse().forEach(date => {
+            if(db[date].length > 0) {
+                const chip = document.createElement('div');
+                chip.className = 'history-chip';
+                chip.innerText = date;
+                chip.onclick = () => openModal(date);
+                container.appendChild(chip);
+            }
+        });
+    }
+
+    function openModal(date) {
+        activeDate = date;
+        document.getElementById('dateDisplay').innerText = date;
+        document.getElementById('taskModal').classList.add('active');
+        updateTaskList();
+    }
+
+    function closeModal() { document.getElementById('taskModal').classList.remove('active'); }
+
+    function saveTask() {
+        const nameInput = document.getElementById('taskName');
+        const startInput = document.getElementById('startTime');
+        const endInput = document.getElementById('endTime');
+        const catInput = document.getElementById('taskCategory');
+        if(!nameInput.value || !startInput.value || !endInput.value) return;
+        if(!db[activeDate]) db[activeDate] = [];
+        db[activeDate].push({ id: Date.now(), name: nameInput.value, start: startInput.value, end: endInput.value, category: catInput.value, alerted: false, completed: false });
+        nameInput.value = ''; startInput.value = ''; endInput.value = '';
+        sync(); updateTaskList(); updateVisuals(); renderCalendar(); renderHistory();
+    }
+
+    function updateTaskList() {
+        const list = document.getElementById('taskList');
+        list.innerHTML = (db[activeDate] || []).map(t => `<div class="task-item cat-${t.category} ${t.completed ? 'completed' : ''}"><div><b>${t.start}</b> ${t.name}</div><button onclick="deleteTask(${t.id})" style="width:auto; background:none; border:none; cursor:pointer;">🗑️</button></div>`).join('');
+    }
+
+    function updateVisuals() {
+        const today = new Date().toLocaleDateString('en-CA');
+        const tasks = db[today] || [];
+        const pie = document.getElementById('pie-chart');
+        const legend = document.getElementById('task-legend');
+        const timeline = document.getElementById('timeline-bar');
+        if (tasks.length === 0) { pie.style.background = 'conic-gradient(#eee 0% 100%)'; legend.innerHTML = 'No tasks for today.'; timeline.innerHTML = ''; return; }
+        let currentPerc = 0; const step = 100 / tasks.length;
+        const parts = tasks.map(t => { const part = `var(--cat-${t.category}) ${currentPerc}% ${currentPerc + step}%`; currentPerc += step; return part; });
+        pie.style.background = `conic-gradient(${parts.join(', ')})`;
+        legend.innerHTML = tasks.map(t => `<div class="legend-item"><span style="color:var(--cat-${t.category})">${t.completed ? '✔' : '○'}</span> ${t.name}</div>`).join('');
+        timeline.innerHTML = '';
+        tasks.forEach(t => {
+            const s = t.start.split(':'); const e = t.end.split(':');
+            const startPos = ((parseInt(s[0])*60 + parseInt(s[1])) / 1440) * 100;
+            const block = document.createElement('div');
+            block.className = 'hour-block';
+            block.style.left = startPos + '%';
+            block.style.width = (((parseInt(e[0])*60 + parseInt(e[1])) / 1440) * 100 - startPos) + '%';
+            block.style.background = t.completed ? 'var(--success)' : `var(--cat-${t.category})`;
+            timeline.appendChild(block);
+        });
+    }
+
+    function monitorTasks() {
+        const now = new Date(); const dateKey = now.toLocaleDateString('en-CA'); const timeKey = now.toTimeString().substring(0, 5);
+        if(db[dateKey]) {
+            let changed = false;
+            db[dateKey].forEach(t => {
+                if (timeKey >= t.end && !t.completed) { t.completed = true; changed = true; }
+            });
+            if(changed) { sync(); updateVisuals(); if(activeDate === dateKey) updateTaskList(); }
+        }
+    }
+
+    function enableNotifications() {
+        Notification.requestPermission();
+        const audio = document.getElementById('realTimeAudio');
+        audio.src = "https://actions.google.com/sounds/v1/alarms/beep_short.ogg";
+        audio.play().then(() => { audio.pause(); alert("System Ready!"); });
+    }
+
+    function deleteTask(id) {
+        db[activeDate] = db[activeDate].filter(t => t.id !== id);
+        sync(); updateTaskList(); updateVisuals(); renderCalendar(); renderHistory();
+    }
+
+    function sync() { 
+        const cutoff = new Date(); cutoff.setDate(cutoff.getDate() - 30);
+        Object.keys(db).forEach(key => { if (new Date(key) < cutoff) delete db[key]; });
+        localStorage.setItem('almanac_tasks', JSON.stringify(db)); 
+    }
+    init();
+</script>
+</body>
+</html>
